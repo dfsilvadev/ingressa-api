@@ -111,11 +111,42 @@ Observações:
 src/
 ├── app.ts                         # Instância do Fastify e rotas (sem listen)
 ├── server.ts                      # Entry point: listen + graceful shutdown
+├── container.ts                   # Composition root: liga repositórios concretos aos casos de uso
+├── domain/                        # Regras de negócio puras, sem Fastify nem banco
+│   ├── entities/                  # Event, Batch (status derivado), Cart (limites por lote)
+│   ├── errors/                    # Erros de negócio (estendem AppError, com code estável)
+│   └── repositories/              # Contratos (interfaces) de persistência
+├── application/
+│   ├── clock.ts                   # Fonte de tempo injetável (facilita testes)
+│   └── use-cases/                 # Um caso de uso por arquivo: events, batches, cart
+├── http/
+│   ├── error/error-handler.ts     # Mapeia ZodError, AppError e erros do Fastify
+│   ├── presenters/                # Formato público das respostas
+│   └── routes/                    # Validação com Zod e delegação aos casos de uso
 └── utils/
     ├── config/env/                # Leitura e validação das variáveis de ambiente
     ├── errors/app.error.ts        # Erro base da aplicação
-    └── infrastructure/logger/     # Logger estruturado para uso fora do HTTP
+    └── infrastructure/
+        ├── database/in-memory/    # Repositórios em memória (trocados por Prisma depois)
+        └── logger/                # Logger estruturado para uso fora do HTTP
 ```
+
+**A dependência aponta para dentro:** `http` → `application` → `domain`. O domínio não importa nada de Fastify nem de infraestrutura, e os casos de uso dependem só das interfaces de repositório. Por isso trocar o armazenamento em memória pelo Prisma muda apenas o [container.ts](src/container.ts).
+
+### Lotes e carrinho
+
+| Método   | Rota                       | Descrição                                                   |
+| -------- | -------------------------- | ----------------------------------------------------------- |
+| `POST`   | `/events/:eventId/batches` | Cria lote. Valida janela de venda e capacidade do evento    |
+| `GET`    | `/events/:eventId/batches` | Lista lotes com `status` e `availableQuantity` (`?status=`) |
+| `GET`    | `/cart`                    | Carrinho com preço atual de cada lote e `totalInCents`      |
+| `POST`   | `/cart/items`              | Adiciona `{ batchId, quantity }`, somando ao item existente |
+| `PATCH`  | `/cart/items/:batchId`     | Define a quantidade de um item                              |
+| `DELETE` | `/cart/items/:batchId`     | Remove o item (idempotente, `204`)                          |
+
+- Preços em **centavos inteiros**, e o preço nunca vem do cliente.
+- O status do lote (`scheduled`, `on_sale`, `sold_out`, `ended`) é **calculado** a partir do relógio e do estoque, nunca persistido.
+- O carrinho **não reserva estoque**. Itens cujo lote saiu de venda aparecem com `purchasable: false` e ficam fora do total. A garantia contra venda duplicada pertence à etapa de reserva.
 
 **`app.ts` e `server.ts` ficam separados de propósito.** O `app` é importável sem abrir porta, então os testes de integração com Supertest usam a instância diretamente, sem subir servidor nem disputar porta.
 
@@ -225,7 +256,8 @@ Os hooks são instalados automaticamente pelo script `prepare` ao rodar `pnpm in
 
 - [ ] `docker-compose.yml` com PostgreSQL
 - [ ] Schema do Prisma, primeiras migrations e `DATABASE_URL` validada no env
-- [ ] Error handler global do Fastify mapeando `AppError` para respostas HTTP
+- [x] Error handler global do Fastify mapeando `AppError` para respostas HTTP
+- [x] Lotes de ingressos e carrinho ligado aos lotes (em memória)
 - [ ] CORS usando `CORS_ORIGINS`, que já é validada no env
 - [ ] Autenticação (Cognito / JWT)
 - [ ] Domínio de eventos e ingressos

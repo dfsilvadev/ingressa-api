@@ -20,6 +20,7 @@ const envSchema = z.object({
           .filter(Boolean),
       ),
   ),
+  COOKIE_SECRET: z.string().min(1),
 })
 
 const _parsed = envSchema.safeParse(process.env)
