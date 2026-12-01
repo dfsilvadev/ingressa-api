@@ -8,6 +8,14 @@ export class InMemoryBatchesRepository implements BatchesRepository {
     this.items.set(batch.id, structuredClone(batch))
   }
 
+  async save(batch: Batch): Promise<void> {
+    this.items.set(batch.id, structuredClone(batch))
+  }
+
+  async delete(id: string): Promise<void> {
+    this.items.delete(id)
+  }
+
   async findById(id: string): Promise<Batch | null> {
     const batch = this.items.get(id)
     return batch ? structuredClone(batch) : null

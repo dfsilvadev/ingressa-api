@@ -1,5 +1,7 @@
 import { CreateBatchUseCase } from '@/application/use-cases/batches/create-batch.use-case'
+import { DeleteBatchUseCase } from '@/application/use-cases/batches/delete-batch.use-case'
 import { ListBatchesUseCase } from '@/application/use-cases/batches/list-batches.use-case'
+import { UpdateBatchUseCase } from '@/application/use-cases/batches/update-batch.use-case'
 import { AddCartItemUseCase } from '@/application/use-cases/cart/add-cart-item.use-case'
 import { GetCartUseCase } from '@/application/use-cases/cart/get-cart.use-case'
 import { RemoveCartItemUseCase } from '@/application/use-cases/cart/remove-cart-item.use-case'
@@ -27,6 +29,8 @@ export const container = {
 
   createBatch: new CreateBatchUseCase(eventsRepository, batchesRepository),
   listBatches: new ListBatchesUseCase(eventsRepository, batchesRepository),
+  updateBatch: new UpdateBatchUseCase(eventsRepository, batchesRepository),
+  deleteBatch: new DeleteBatchUseCase(eventsRepository, batchesRepository),
 
   addCartItem: new AddCartItemUseCase(cartsRepository, batchesRepository),
   updateCartItem: new UpdateCartItemUseCase(cartsRepository, batchesRepository),

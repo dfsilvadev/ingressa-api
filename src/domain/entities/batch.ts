@@ -1,3 +1,8 @@
+import type { Event } from '@/domain/entities/event'
+import { EventCapacityExceededError } from '@/domain/errors/event-capacity-exceeded.error'
+import { InvalidBatchSalesPeriodError } from '@/domain/errors/invalid-batch-sales-period.error'
+import { InvalidBatchSalesWindowError } from '@/domain/errors/invalid-batch-sales-window.error'
+
 export const BATCH_KINDS = ['full', 'half'] as const
 export type BatchKind = (typeof BATCH_KINDS)[number]
 
@@ -31,4 +36,34 @@ export function getBatchStatus(batch: Batch, now: Date): BatchStatus {
 
 export function getAvailableQuantity(batch: Batch): number {
   return Math.max(batch.quantity - batch.sold, 0)
+}
+
+type BatchAllocation = Pick<Batch, 'quantity' | 'salesStartAt' | 'salesEndAt'>
+
+/**
+ * Invariantes de um lote dentro do evento, usadas na criação e na edição:
+ * janela de venda coerente, venda encerrada antes do evento e soma dos lotes
+ * dentro da capacidade. `otherBatches` não deve incluir o próprio lote.
+ */
+export function ensureBatchFitsEvent(
+  batch: BatchAllocation,
+  event: Event,
+  otherBatches: Batch[],
+): void {
+  if (batch.salesEndAt <= batch.salesStartAt) {
+    throw new InvalidBatchSalesPeriodError()
+  }
+
+  if (batch.salesEndAt > event.startsAt) {
+    throw new InvalidBatchSalesWindowError()
+  }
+
+  const allocated = otherBatches.reduce((sum, other) => sum + other.quantity, 0)
+  if (allocated + batch.quantity > event.capacity) {
+    throw new EventCapacityExceededError({
+      capacity: event.capacity,
+      allocated,
+      requested: batch.quantity,
+    })
+  }
 }

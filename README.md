@@ -135,14 +135,16 @@ src/
 
 ### Lotes e carrinho
 
-| Método   | Rota                       | Descrição                                                   |
-| -------- | -------------------------- | ----------------------------------------------------------- |
-| `POST`   | `/events/:eventId/batches` | Cria lote. Valida janela de venda e capacidade do evento    |
-| `GET`    | `/events/:eventId/batches` | Lista lotes com `status` e `availableQuantity` (`?status=`) |
-| `GET`    | `/cart`                    | Carrinho com preço atual de cada lote e `totalInCents`      |
-| `POST`   | `/cart/items`              | Adiciona `{ batchId, quantity }`, somando ao item existente |
-| `PATCH`  | `/cart/items/:batchId`     | Define a quantidade de um item                              |
-| `DELETE` | `/cart/items/:batchId`     | Remove o item (idempotente, `204`)                          |
+| Método   | Rota                                | Descrição                                                       |
+| -------- | ----------------------------------- | --------------------------------------------------------------- |
+| `POST`   | `/events/:eventId/batches`          | Cria lote. Valida janela de venda e capacidade do evento        |
+| `GET`    | `/events/:eventId/batches`          | Lista lotes com `status` e `availableQuantity` (`?status=`)     |
+| `PATCH`  | `/events/:eventId/batches/:batchId` | Atualização parcial. Revalida as regras sobre o lote resultante |
+| `DELETE` | `/events/:eventId/batches/:batchId` | Exclui o lote (`204`). Recusa com `409` se houver vendas        |
+| `GET`    | `/cart`                             | Carrinho com preço atual de cada lote e `totalInCents`          |
+| `POST`   | `/cart/items`                       | Adiciona `{ batchId, quantity }`, somando ao item existente     |
+| `PATCH`  | `/cart/items/:batchId`              | Define a quantidade de um item                                  |
+| `DELETE` | `/cart/items/:batchId`              | Remove o item (idempotente, `204`)                              |
 
 - Preços em **centavos inteiros**, e o preço nunca vem do cliente.
 - O status do lote (`scheduled`, `on_sale`, `sold_out`, `ended`) é **calculado** a partir do relógio e do estoque, nunca persistido.

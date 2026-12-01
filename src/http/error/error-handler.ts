@@ -10,9 +10,11 @@ export function errorHandler(
   reply: FastifyReply,
 ) {
   if (error instanceof ZodError) {
+    const { formErrors, fieldErrors } = z.flattenError(error)
     return reply.status(400).send({
       message: 'Validation error',
-      errors: z.flattenError(error).fieldErrors,
+      errors: fieldErrors,
+      ...(formErrors.length > 0 && { formErrors }),
     })
   }
 
