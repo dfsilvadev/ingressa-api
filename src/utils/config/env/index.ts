@@ -20,6 +20,12 @@ const envSchema = z.object({
           .filter(Boolean),
       ),
   ),
+  COOKIE_SECRET: z
+    .string()
+    .min(
+      32,
+      'COOKIE_SECRET deve ter ao menos 32 caracteres (gere com: openssl rand -base64 32)',
+    ),
 })
 
 const _parsed = envSchema.safeParse(process.env)

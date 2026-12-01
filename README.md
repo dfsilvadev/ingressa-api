@@ -77,13 +77,14 @@ pnpm start   # node --enable-source-maps dist/server.js
 
 Todas são validadas na inicialização por [src/utils/config/env/index.ts](src/utils/config/env/index.ts). Se alguma for inválida, a aplicação **não sobe**: mostra uma mensagem legível, sem stack trace, e encerra com exit code 1.
 
-| Variável       | Obrigatória | Padrão                                                              | Descrição                                            |
-| -------------- | ----------- | ------------------------------------------------------------------- | ---------------------------------------------------- |
-| `PORT`         | não         | `3333`                                                              | Porta HTTP, inteiro entre 1 e 65535                  |
-| `HOST`         | não         | `localhost`                                                         | Interface de bind. Use `0.0.0.0` dentro de container |
-| `NODE_ENV`     | não         | `production`                                                        | `development`, `test` ou `production`                |
-| `LOG_LEVEL`    | não         | `info`                                                              | `debug`, `info`, `warn` ou `error`                   |
-| `CORS_ORIGINS` | não         | `http://localhost:3000,http://localhost:3002,http://localhost:5173` | Lista separada por vírgula. Valor vazio usa o padrão |
+| Variável        | Obrigatória | Padrão                                                              | Descrição                                                                                |
+| --------------- | ----------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `PORT`          | não         | `3333`                                                              | Porta HTTP, inteiro entre 1 e 65535                                                      |
+| `HOST`          | não         | `localhost`                                                         | Interface de bind. Use `0.0.0.0` dentro de container                                     |
+| `NODE_ENV`      | não         | `production`                                                        | `development`, `test` ou `production`                                                    |
+| `LOG_LEVEL`     | não         | `info`                                                              | `debug`, `info`, `warn` ou `error`                                                       |
+| `CORS_ORIGINS`  | não         | `http://localhost:3000,http://localhost:3002,http://localhost:5173` | Lista separada por vírgula. Valor vazio usa o padrão                                     |
+| `COOKIE_SECRET` | **sim**     | —                                                                   | Assina o cookie do carrinho. Mínimo de 32 caracteres: gere com `openssl rand -base64 32` |
 
 Observações:
 
@@ -102,6 +103,8 @@ Observações:
 | `pnpm type:check`              | `tsc --noEmit`                                            |
 | `pnpm lint` / `lint:fix`       | ESLint com **zero warnings tolerados** / com autocorreção |
 | `pnpm format` / `format:check` | Prettier gravando / apenas verificando                    |
+| `pnpm test` / `test:watch`     | Vitest uma vez / em modo watch                            |
+| `pnpm test:coverage`           | Vitest com relatório de cobertura                         |
 
 ---
 
@@ -111,11 +114,46 @@ Observações:
 src/
 ├── app.ts                         # Instância do Fastify e rotas (sem listen)
 ├── server.ts                      # Entry point: listen + graceful shutdown
+├── container.ts                   # Composition root: liga repositórios concretos aos casos de uso
+├── domain/                        # Regras de negócio puras, sem Fastify nem banco
+│   ├── entities/                  # Event, Batch (status derivado), Cart (limites por lote)
+│   ├── errors/                    # DomainError e erros de negócio: code estável, sem status HTTP
+│   └── repositories/              # Contratos (interfaces) de persistência
+├── application/
+│   ├── clock.ts                   # Fonte de tempo injetável (facilita testes)
+│   └── use-cases/                 # Um caso de uso por arquivo: events, batches, cart
+├── http/
+│   ├── error/                     # error-handler e domain-error-status (code de domínio → status HTTP)
+│   ├── presenters/                # Formato público das respostas
+│   ├── schemas/                   # Schemas Zod compartilhados (ex.: data ISO com fuso)
+│   └── routes/                    # Validação de formato com Zod e delegação aos casos de uso
+├── test/factories.ts              # makeEvent, makeBatch e um NOW fixo para os testes
 └── utils/
     ├── config/env/                # Leitura e validação das variáveis de ambiente
     ├── errors/app.error.ts        # Erro base da aplicação
-    └── infrastructure/logger/     # Logger estruturado para uso fora do HTTP
+    └── infrastructure/
+        ├── database/in-memory/    # Repositórios em memória (trocados por Prisma depois)
+        └── logger/                # Logger estruturado para uso fora do HTTP
 ```
+
+**A dependência aponta para dentro:** `http` → `application` → `domain`. O domínio não importa nada de Fastify nem de infraestrutura, e os casos de uso dependem só das interfaces de repositório. Por isso trocar o armazenamento em memória pelo Prisma muda apenas o [container.ts](src/container.ts).
+
+### Lotes e carrinho
+
+| Método   | Rota                                | Descrição                                                       |
+| -------- | ----------------------------------- | --------------------------------------------------------------- |
+| `POST`   | `/events/:eventId/batches`          | Cria lote. Valida janela de venda e capacidade do evento        |
+| `GET`    | `/events/:eventId/batches`          | Lista lotes com `status` e `availableQuantity` (`?status=`)     |
+| `PATCH`  | `/events/:eventId/batches/:batchId` | Atualização parcial. Revalida as regras sobre o lote resultante |
+| `DELETE` | `/events/:eventId/batches/:batchId` | Exclui o lote (`204`). Recusa com `409` se houver vendas        |
+| `GET`    | `/cart`                             | Carrinho com preço atual de cada lote e `totalInCents`          |
+| `POST`   | `/cart/items`                       | Adiciona `{ batchId, quantity }`, somando ao item existente     |
+| `PATCH`  | `/cart/items/:batchId`              | Define a quantidade de um item                                  |
+| `DELETE` | `/cart/items/:batchId`              | Remove o item (idempotente, `204`)                              |
+
+- Preços em **centavos inteiros**, e o preço nunca vem do cliente.
+- O status do lote (`scheduled`, `on_sale`, `sold_out`, `ended`) é **calculado** a partir do relógio e do estoque, nunca persistido.
+- O carrinho **não reserva estoque**. Itens cujo lote saiu de venda aparecem com `purchasable: false` e ficam fora do total. A garantia contra venda duplicada pertence à etapa de reserva.
 
 **`app.ts` e `server.ts` ficam separados de propósito.** O `app` é importável sem abrir porta, então os testes de integração com Supertest usam a instância diretamente, sem subir servidor nem disputar porta.
 
@@ -162,9 +200,15 @@ O logger próprio emite **JSON em uma linha**, no mesmo formato estruturado que 
 
 **Trade-off:** são duas implementações de log convivendo. Se isso incomodar, o logger próprio pode virar um wrapper fino sobre pino sem mudar a interface usada pelo resto do código.
 
-### `AppError` como erro base
+### Erros de domínio sem HTTP
 
-Erros de negócio carregam `status` HTTP, um `code` estável para o cliente tratar programaticamente, `details` opcionais e uma flag `expose`. Essa flag separa erros cuja mensagem pode ir para o cliente dos que devem virar um 500 genérico, para não vazar detalhes internos.
+Erros de negócio estendem `DomainError` e carregam só um `code` estável, para o cliente tratar programaticamente, e `details` opcionais. Eles não conhecem status HTTP. A tradução fica em [domain-error-status.ts](src/http/error/domain-error-status.ts), um `Record<DomainErrorCode, number>` exaustivo: criar um código novo sem status é erro de compilação, e não um 500 em produção.
+
+Critério de status: **400** para formato inválido (Zod, na rota), **404** para recurso inexistente, **409** para conflito com o estado atual (estoque, vendas, capacidade) e **422** para dado bem formado que viola uma regra de negócio.
+
+A rota valida só o formato. Regras entre campos, como "o fim deve ser posterior ao início", ficam no domínio e são checadas uma única vez, sobre a entidade resultante.
+
+`AppError` continua disponível para erros de aplicação que não são regra de negócio. A flag `expose` separa as mensagens que podem ir para o cliente das que devem virar um 500 genérico.
 
 ### Graceful shutdown
 
@@ -225,11 +269,13 @@ Os hooks são instalados automaticamente pelo script `prepare` ao rodar `pnpm in
 
 - [ ] `docker-compose.yml` com PostgreSQL
 - [ ] Schema do Prisma, primeiras migrations e `DATABASE_URL` validada no env
-- [ ] Error handler global do Fastify mapeando `AppError` para respostas HTTP
+- [x] Error handler global do Fastify mapeando `AppError` para respostas HTTP
+- [x] Lotes de ingressos e carrinho ligado aos lotes (em memória)
 - [ ] CORS usando `CORS_ORIGINS`, que já é validada no env
 - [ ] Autenticação (Cognito / JWT)
 - [ ] Domínio de eventos e ingressos
 - [ ] Reserva com controle de concorrência e idempotência
 - [ ] Check-in em tempo real via WebSocket
 - [ ] Integrações AWS (S3, SQS) e webhooks
-- [ ] Suíte de testes com Vitest e script `test` no pre-push
+- [x] Vitest configurado, testes unitários e e2e, e script `test` no pre-push
+- [ ] Ampliar a cobertura para os demais casos de uso
