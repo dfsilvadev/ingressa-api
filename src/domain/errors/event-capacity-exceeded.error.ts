@@ -1,12 +1,11 @@
-import { AppError } from '@/utils/errors/app.error'
+import { DomainError } from '@/domain/errors/domain.error'
 
 type Details = { capacity: number; allocated: number; requested: number }
 
-export class EventCapacityExceededError extends AppError {
+export class EventCapacityExceededError extends DomainError {
   constructor(details: Details) {
     super(
       'A soma dos lotes excede a capacidade do evento',
-      409,
       'EVENT_CAPACITY_EXCEEDED',
       details,
     )

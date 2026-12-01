@@ -1,3 +1,5 @@
+import { InvalidEventPeriodError } from '@/domain/errors/invalid-event-period.error'
+
 export type Event = {
   id: string
   title: string
@@ -6,4 +8,10 @@ export type Event = {
   endsAt: Date
   capacity: number
   createdAt: Date
+}
+
+export function ensureValidEventPeriod(event: Pick<Event, 'startsAt' | 'endsAt'>): void {
+  if (event.endsAt <= event.startsAt) {
+    throw new InvalidEventPeriodError()
+  }
 }

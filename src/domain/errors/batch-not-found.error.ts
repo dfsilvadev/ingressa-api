@@ -1,7 +1,7 @@
-import { AppError } from '@/utils/errors/app.error'
+import { DomainError } from '@/domain/errors/domain.error'
 
-export class BatchNotFoundError extends AppError {
+export class BatchNotFoundError extends DomainError {
   constructor() {
-    super('Lote não encontrado', 404, 'BATCH_NOT_FOUND')
+    super('Lote não encontrado', 'BATCH_NOT_FOUND')
   }
 }

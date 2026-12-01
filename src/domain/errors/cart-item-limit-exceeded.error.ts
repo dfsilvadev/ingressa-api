@@ -1,12 +1,9 @@
-import { AppError } from '@/utils/errors/app.error'
+import { DomainError } from '@/domain/errors/domain.error'
 
-export class CartItemLimitExceededError extends AppError {
+export class CartItemLimitExceededError extends DomainError {
   constructor(max: number) {
-    super(
-      `Limite de ${max} ingressos por lote excedido`,
-      422,
-      'CART_ITEM_LIMIT_EXCEEDED',
-      { max },
-    )
+    super(`Limite de ${max} ingressos por lote excedido`, 'CART_ITEM_LIMIT_EXCEEDED', {
+      max,
+    })
   }
 }

@@ -1,7 +1,7 @@
-import { AppError } from '@/utils/errors/app.error'
+import { DomainError } from '@/domain/errors/domain.error'
 
-export class BatchHasSalesError extends AppError {
+export class BatchHasSalesError extends DomainError {
   constructor() {
-    super('Não é possível excluir um lote com vendas', 409, 'BATCH_HAS_SALES')
+    super('Não é possível excluir um lote com vendas', 'BATCH_HAS_SALES')
   }
 }

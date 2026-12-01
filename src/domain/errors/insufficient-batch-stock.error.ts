@@ -1,9 +1,7 @@
-import { AppError } from '@/utils/errors/app.error'
+import { DomainError } from '@/domain/errors/domain.error'
 
-export class InsufficientBatchStockError extends AppError {
+export class InsufficientBatchStockError extends DomainError {
   constructor(available: number) {
-    super('Quantidade indisponível no lote', 409, 'INSUFFICIENT_BATCH_STOCK', {
-      available,
-    })
+    super('Quantidade indisponível no lote', 'INSUFFICIENT_BATCH_STOCK', { available })
   }
 }

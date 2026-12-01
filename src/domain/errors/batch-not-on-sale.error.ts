@@ -1,7 +1,7 @@
-import { AppError } from '@/utils/errors/app.error'
+import { DomainError } from '@/domain/errors/domain.error'
 
-export class BatchNotOnSaleError extends AppError {
+export class BatchNotOnSaleError extends DomainError {
   constructor() {
-    super('Lote indisponível para venda', 409, 'BATCH_NOT_ON_SALE')
+    super('Lote indisponível para venda', 'BATCH_NOT_ON_SALE')
   }
 }

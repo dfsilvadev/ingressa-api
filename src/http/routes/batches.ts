@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { container } from '@/container'
 import { BATCH_KINDS, BATCH_STATUSES } from '@/domain/entities/batch'
 import { batchPresenter } from '@/http/presenters/batch.presenter'
+import { isoDateTimeSchema } from '@/http/schemas/iso-date-time.schema'
 
 import type { FastifyInstance } from 'fastify'
 
@@ -14,34 +15,21 @@ const batchFieldsSchema = z.object({
   kind: z.enum(BATCH_KINDS),
   priceInCents: z.number().int().min(0),
   quantity: z.number().int().positive(),
-  salesStartAt: z.coerce.date(),
-  salesEndAt: z.coerce.date(),
+  salesStartAt: isoDateTimeSchema,
+  salesEndAt: isoDateTimeSchema,
 })
 
-const salesPeriodRefinement = {
-  message: 'salesEndAt deve ser posterior a salesStartAt',
-  path: ['salesEndAt'],
-}
-
-const createBodySchema = batchFieldsSchema.refine(
-  (data) => data.salesEndAt > data.salesStartAt,
-  salesPeriodRefinement,
-)
-
 /**
- * Se só uma das datas vier, a coerência com a outra (já salva) é checada
- * no caso de uso, sobre o lote resultante.
+ * A rota valida só o formato. Regras entre campos (como o fim da venda ser
+ * posterior ao início) pertencem ao domínio, em ensureBatchFitsEvent.
  */
+const createBodySchema = batchFieldsSchema
+
 const updateBodySchema = batchFieldsSchema
   .partial()
   .refine((data) => Object.keys(data).length > 0, {
     message: 'Informe ao menos um campo para atualizar',
   })
-  .refine(
-    (data) =>
-      !data.salesStartAt || !data.salesEndAt || data.salesEndAt > data.salesStartAt,
-    salesPeriodRefinement,
-  )
 
 const listQuerySchema = z.object({
   status: z.enum(BATCH_STATUSES).optional(),

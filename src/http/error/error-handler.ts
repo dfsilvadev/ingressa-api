@@ -1,6 +1,9 @@
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify'
 import { ZodError, z } from 'zod'
 
+import { DomainError } from '@/domain/errors/domain.error'
+import { domainErrorStatus } from '@/http/error/domain-error-status'
+
 import { env } from '@/utils/config/env'
 import { AppError } from '@/utils/errors/app.error'
 
@@ -15,6 +18,14 @@ export function errorHandler(
       message: 'Validation error',
       errors: fieldErrors,
       ...(formErrors.length > 0 && { formErrors }),
+    })
+  }
+
+  if (error instanceof DomainError) {
+    return reply.status(domainErrorStatus[error.code]).send({
+      message: error.message,
+      code: error.code,
+      ...(error.details !== undefined && { details: error.details }),
     })
   }
 

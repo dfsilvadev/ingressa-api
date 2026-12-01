@@ -1,7 +1,7 @@
-import { AppError } from '@/utils/errors/app.error'
+import { DomainError } from '@/domain/errors/domain.error'
 
-export class CartItemNotFoundError extends AppError {
+export class CartItemNotFoundError extends DomainError {
   constructor() {
-    super('Item não encontrado no carrinho', 404, 'CART_ITEM_NOT_FOUND')
+    super('Item não encontrado no carrinho', 'CART_ITEM_NOT_FOUND')
   }
 }

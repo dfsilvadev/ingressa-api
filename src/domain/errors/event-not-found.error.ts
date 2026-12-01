@@ -1,7 +1,7 @@
-import { AppError } from '@/utils/errors/app.error'
+import { DomainError } from '@/domain/errors/domain.error'
 
-export class EventNotFoundError extends AppError {
+export class EventNotFoundError extends DomainError {
   constructor() {
-    super('Evento não encontrado', 404, 'EVENT_NOT_FOUND')
+    super('Evento não encontrado', 'EVENT_NOT_FOUND')
   }
 }

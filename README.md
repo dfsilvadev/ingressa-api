@@ -77,13 +77,14 @@ pnpm start   # node --enable-source-maps dist/server.js
 
 Todas são validadas na inicialização por [src/utils/config/env/index.ts](src/utils/config/env/index.ts). Se alguma for inválida, a aplicação **não sobe**: mostra uma mensagem legível, sem stack trace, e encerra com exit code 1.
 
-| Variável       | Obrigatória | Padrão                                                              | Descrição                                            |
-| -------------- | ----------- | ------------------------------------------------------------------- | ---------------------------------------------------- |
-| `PORT`         | não         | `3333`                                                              | Porta HTTP, inteiro entre 1 e 65535                  |
-| `HOST`         | não         | `localhost`                                                         | Interface de bind. Use `0.0.0.0` dentro de container |
-| `NODE_ENV`     | não         | `production`                                                        | `development`, `test` ou `production`                |
-| `LOG_LEVEL`    | não         | `info`                                                              | `debug`, `info`, `warn` ou `error`                   |
-| `CORS_ORIGINS` | não         | `http://localhost:3000,http://localhost:3002,http://localhost:5173` | Lista separada por vírgula. Valor vazio usa o padrão |
+| Variável        | Obrigatória | Padrão                                                              | Descrição                                                                                |
+| --------------- | ----------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `PORT`          | não         | `3333`                                                              | Porta HTTP, inteiro entre 1 e 65535                                                      |
+| `HOST`          | não         | `localhost`                                                         | Interface de bind. Use `0.0.0.0` dentro de container                                     |
+| `NODE_ENV`      | não         | `production`                                                        | `development`, `test` ou `production`                                                    |
+| `LOG_LEVEL`     | não         | `info`                                                              | `debug`, `info`, `warn` ou `error`                                                       |
+| `CORS_ORIGINS`  | não         | `http://localhost:3000,http://localhost:3002,http://localhost:5173` | Lista separada por vírgula. Valor vazio usa o padrão                                     |
+| `COOKIE_SECRET` | **sim**     | —                                                                   | Assina o cookie do carrinho. Mínimo de 32 caracteres: gere com `openssl rand -base64 32` |
 
 Observações:
 
@@ -102,6 +103,8 @@ Observações:
 | `pnpm type:check`              | `tsc --noEmit`                                            |
 | `pnpm lint` / `lint:fix`       | ESLint com **zero warnings tolerados** / com autocorreção |
 | `pnpm format` / `format:check` | Prettier gravando / apenas verificando                    |
+| `pnpm test` / `test:watch`     | Vitest uma vez / em modo watch                            |
+| `pnpm test:coverage`           | Vitest com relatório de cobertura                         |
 
 ---
 
@@ -114,15 +117,17 @@ src/
 ├── container.ts                   # Composition root: liga repositórios concretos aos casos de uso
 ├── domain/                        # Regras de negócio puras, sem Fastify nem banco
 │   ├── entities/                  # Event, Batch (status derivado), Cart (limites por lote)
-│   ├── errors/                    # Erros de negócio (estendem AppError, com code estável)
+│   ├── errors/                    # DomainError e erros de negócio: code estável, sem status HTTP
 │   └── repositories/              # Contratos (interfaces) de persistência
 ├── application/
 │   ├── clock.ts                   # Fonte de tempo injetável (facilita testes)
 │   └── use-cases/                 # Um caso de uso por arquivo: events, batches, cart
 ├── http/
-│   ├── error/error-handler.ts     # Mapeia ZodError, AppError e erros do Fastify
+│   ├── error/                     # error-handler e domain-error-status (code de domínio → status HTTP)
 │   ├── presenters/                # Formato público das respostas
-│   └── routes/                    # Validação com Zod e delegação aos casos de uso
+│   ├── schemas/                   # Schemas Zod compartilhados (ex.: data ISO com fuso)
+│   └── routes/                    # Validação de formato com Zod e delegação aos casos de uso
+├── test/factories.ts              # makeEvent, makeBatch e um NOW fixo para os testes
 └── utils/
     ├── config/env/                # Leitura e validação das variáveis de ambiente
     ├── errors/app.error.ts        # Erro base da aplicação
@@ -195,9 +200,15 @@ O logger próprio emite **JSON em uma linha**, no mesmo formato estruturado que 
 
 **Trade-off:** são duas implementações de log convivendo. Se isso incomodar, o logger próprio pode virar um wrapper fino sobre pino sem mudar a interface usada pelo resto do código.
 
-### `AppError` como erro base
+### Erros de domínio sem HTTP
 
-Erros de negócio carregam `status` HTTP, um `code` estável para o cliente tratar programaticamente, `details` opcionais e uma flag `expose`. Essa flag separa erros cuja mensagem pode ir para o cliente dos que devem virar um 500 genérico, para não vazar detalhes internos.
+Erros de negócio estendem `DomainError` e carregam só um `code` estável, para o cliente tratar programaticamente, e `details` opcionais. Eles não conhecem status HTTP. A tradução fica em [domain-error-status.ts](src/http/error/domain-error-status.ts), um `Record<DomainErrorCode, number>` exaustivo: criar um código novo sem status é erro de compilação, e não um 500 em produção.
+
+Critério de status: **400** para formato inválido (Zod, na rota), **404** para recurso inexistente, **409** para conflito com o estado atual (estoque, vendas, capacidade) e **422** para dado bem formado que viola uma regra de negócio.
+
+A rota valida só o formato. Regras entre campos, como "o fim deve ser posterior ao início", ficam no domínio e são checadas uma única vez, sobre a entidade resultante.
+
+`AppError` continua disponível para erros de aplicação que não são regra de negócio. A flag `expose` separa as mensagens que podem ir para o cliente das que devem virar um 500 genérico.
 
 ### Graceful shutdown
 
@@ -266,4 +277,5 @@ Os hooks são instalados automaticamente pelo script `prepare` ao rodar `pnpm in
 - [ ] Reserva com controle de concorrência e idempotência
 - [ ] Check-in em tempo real via WebSocket
 - [ ] Integrações AWS (S3, SQS) e webhooks
-- [ ] Suíte de testes com Vitest e script `test` no pre-push
+- [x] Vitest configurado, testes unitários e e2e, e script `test` no pre-push
+- [ ] Ampliar a cobertura para os demais casos de uso

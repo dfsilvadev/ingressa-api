@@ -1,10 +1,9 @@
-import { AppError } from '@/utils/errors/app.error'
+import { DomainError } from '@/domain/errors/domain.error'
 
-export class InvalidBatchSalesWindowError extends AppError {
+export class InvalidBatchSalesWindowError extends DomainError {
   constructor() {
     super(
       'A venda do lote deve terminar antes do início do evento',
-      422,
       'INVALID_BATCH_SALES_WINDOW',
     )
   }
