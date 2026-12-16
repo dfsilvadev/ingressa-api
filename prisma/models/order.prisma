@@ -1,0 +1,30 @@
+enum OrderStatus {
+  pending
+  paid
+  cancelled
+  expired
+}
+
+model Order {
+  id           String      @id @db.Uuid
+  cartId       String      @map("cart_id") @db.Uuid
+  status       OrderStatus @default(pending)
+  totalInCents Int         @map("total_in_cents")
+  createdAt    DateTime    @map("created_at") @db.Timestamptz
+  items        OrderItem[]
+
+  @@index([cartId])
+  @@map("orders")
+}
+
+model OrderItem {
+  orderId          String @map("order_id") @db.Uuid
+  batchId          String @map("batch_id") @db.Uuid
+  quantity         Int
+  unitPriceInCents Int    @map("unit_price_in_cents")
+  order            Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  batch            Batch  @relation(fields: [batchId], references: [id], onDelete: Restrict)
+
+  @@id([orderId, batchId])
+  @@map("order_items")
+}

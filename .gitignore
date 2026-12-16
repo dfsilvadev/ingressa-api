@@ -148,3 +148,10 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+# Prisma
+src/generated/
+
+# DS Store
+.DS_Store
+Thumbs.db

@@ -14,6 +14,18 @@ import { InMemoryBatchesRepository } from '@/utils/infrastructure/database/in-me
 import { InMemoryCartsRepository } from '@/utils/infrastructure/database/in-memory/in-memory-carts.repository'
 import { InMemoryEventsRepository } from '@/utils/infrastructure/database/in-memory/in-memory-events.repository'
 
+import { BatchesRepository } from './domain/repositories/batches.repository'
+import { CartsRepository } from './domain/repositories/carts.repository'
+import { EventsRepository } from './domain/repositories/events.repository'
+import { OrdersRepository } from './domain/repositories/orders.repository'
+
+export type Repositories = {
+  eventsRepository: EventsRepository
+  batchesRepository: BatchesRepository
+  cartsRepository: CartsRepository
+  ordersRepository: OrdersRepository
+}
+
 /**
  * Composition root: o único lugar que conhece as implementações concretas.
  * Trocar memória por Prisma significa mudar só as três linhas abaixo.
