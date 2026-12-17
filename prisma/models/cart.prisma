@@ -1,0 +1,10 @@
+model CartItem {
+  cartId    String   @map("cart_id") @db.Uuid
+  batchId   String   @map("batch_id") @db.Uuid
+  quantity  Int
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  batch     Batch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@id([cartId, batchId])
+  @@map("cart_items")
+}

@@ -20,6 +20,15 @@ const envSchema = z.object({
           .filter(Boolean),
       ),
   ),
+  COOKIE_SECRET: z
+    .string()
+    .min(
+      32,
+      'COOKIE_SECRET deve ter ao menos 32 caracteres (gere com: openssl rand -base64 32)',
+    ),
+  DATABASE_URL: z.url().refine((url) => url.startsWith('postgres://'), {
+    message: 'DATABASE_URL deve ser uma URL de conexão PostgreSQL válida',
+  }),
 })
 
 const _parsed = envSchema.safeParse(process.env)

@@ -1,0 +1,23 @@
+enum BatchKind {
+  full
+  half
+}
+
+model Batch {
+  id           String      @id @db.Uuid
+  eventId      String      @map("event_id") @db.Uuid
+  name         String      @db.VarChar(60)
+  kind         BatchKind
+  priceInCents Int         @map("price_in_cents")
+  quantity     Int
+  sold         Int         @default(0)
+  salesStartAt DateTime    @map("sales_start_at") @db.Timestamptz
+  salesEndAt   DateTime    @map("sales_end_at") @db.Timestamptz
+  createdAt    DateTime    @map("created_at") @db.Timestamptz
+  event        Event       @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  cartItems    CartItem[]
+  orderItems   OrderItem[]
+
+  @@index([eventId])
+  @@map("batches")
+}
